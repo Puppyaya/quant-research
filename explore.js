@@ -7,6 +7,37 @@ const caption=s=>'<p class="caption">'+s+'</p>'
 const stats=items=>'<div class="stats">'+items.map(([n,k])=>'<div><strong>'+n+'</strong><span>'+k+'</span></div>').join('')+'</div>'
 const table=(heads,rows,cls='')=>'<div class="scroll" tabindex="0"><table class="'+cls+'"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 const group=(id,options,active=0)=>'<div class="switch" id="'+id+'">'+options.map((v,j)=>'<button aria-pressed="'+(j===active)+'">'+v+'</button>').join('')+'</div>'
+// Keep published experiment URLs stable, including secondary chart controls.
+const panels={
+ 0:[['views',['models','rolling','library','correlation']],['measures',['ic','top','bottom','stock','icir']]],
+ 1:[['scenarios',['base','cost','lag','capital','capacity']],['mode',['nav','drawdown','monthly','annual','exposure']]],
+ 2:[['study',['ablation','year','refit','seeds']]],
+ 9:[['styleview',['spread','disagree']]]
+}
+function shareView(box,index,view){
+ const groups=panels[index]
+ if(!groups)return
+ const selected=(id)=>Array.from(box.querySelectorAll('#'+id+' button'))
+ const parts=(view||'').split('.')
+ if(view&&groups[0][1].includes(parts[0])){
+  groups.forEach(([id,keys],j)=>{
+   const choice=keys.indexOf(parts[j])
+   if(choice>0)selected(id)[choice]?.click()
+  })
+  box.scrollIntoView({block:'start'})
+ }
+ const root=location.hash.split('/').slice(0,2).join('/')
+ box.onclick=e=>{
+  if(!e.target.closest('.switch button'))return
+  const active=groups.map(([id,keys])=>{
+   const k=selected(id).findIndex(b=>b.getAttribute('aria-pressed')==='true')
+   return keys[Math.max(k,0)]
+  })
+  if(groups.length>1&&active[1]===groups[1][1][0])active.pop()
+  const suffix=active.length===1&&active[0]===groups[0][1][0]?'':'/'+active.join('.')
+  history.replaceState(history.state,'',root+suffix)
+ }
+}
 function attach(id,fn){
  const buttons=[...document.querySelectorAll('#'+id+' button')]
  buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(v=>v.setAttribute('aria-pressed',v===b));fn(i)})
@@ -40,6 +71,61 @@ function graph(x,series,{id='plot',type='bar',suffix='',scale=false,precision=2,
  tooltip:{trigger:'axis',confine:true,textStyle:{fontSize:13},valueFormatter:v=>Number(v).toFixed(precision)+suffix,axisPointer:{type:type==='line'?'line':'shadow'}},
  dataZoom:zoom?[{type:'slider',bottom:8,height:21,borderColor:light,brushSelect:false,showDetail:false,fillerColor:'rgba(41,106,173,.14)'}]:[],
  series:series.map(([name,data])=>({name,type,data,barMaxWidth:46,itemStyle:{borderRadius:[2,2,0,0]},lineStyle:{width:1.7},showSymbol:false,emphasis:{focus:'series'}}))})
+}
+const seedIds=[11,23,37,41,53,67,71,83,97,109]
+const seedDeltas=[-4.45964,-.87164,-.33543,4.22094,-3.23969,-.51609,-5.75608,.81478,-.10554,3.94704]
+const goldReplay=[1289.30,1193.40,-4149.70]
+function dsDemo(box,t){
+ const fields=[['x',t('个股超额收益','Stock excess return'),8,-12],['y',t('同行超额收益','Peer excess return'),-2,-12],['median',t('截面 D 中位数','Median D'),4,0]]
+ box.innerHTML=section(t('分母平滑 · 数值示例','Denominator smoothing · example'))+
+  '<div class="formulas"><span>DS = |x − y| / D</span><span>Smooth = |x − y| / (D + median D)</span></div>'+
+  fields.map(([id,name,v,min])=>`<label class="slider" for="${id}">${name}<input type="range" id="${id}" min="${min}" max="12" value="${v}" step="0.5"><output for="${id}"></output></label>`).join('')+
+  '<div class="demo-results" aria-live="polite"><span>DS <b id="raw"></b></span><span>Smooth <b id="smooth"></b></span></div>'+
+  caption(t('示例参数，不对应真实个股。分母为零时不计算分数。','Illustrative inputs, not observed stock data. A zero denominator leaves the score undefined.'))
+ const calculate=()=>{
+  const [x,y,median]=fields.map(([id])=>{
+   const control=box.querySelector('#'+id)
+   control.nextElementSibling.value=control.value+'%'
+   return control.valueAsNumber
+  })
+  const D=Math.abs(x)+Math.abs(y)
+  const ratio=d=>d?(Math.abs(x-y)/d).toFixed(4):'N/A'
+  $('#raw').textContent=ratio(D)
+  $('#smooth').textContent=ratio(D+median)
+ }
+ box.oninput=calculate
+ calculate()
+}
+export async function illustrate(id,t){
+ const box=$('#exhibit'),current=seq
+ if(id==='ds')return dsDemo(box,t)
+ if(id==='gold'){
+  box.innerHTML=section(t('同一时刻的双边报价 · 美元 / 盎司','Snapshot · USD per ounce'))+
+   table(['Bid',t('空头止损价','Stop price'),'Ask'],[['2,798.155','2,798.600','2,798.605']])+
+   section(t('这笔空单的模拟盈亏 · 美元','Simulated P&L for this short · USD'))+
+   table(t(['固定点差','仅替换点差','双边报价重放'],['Fixed spread','Repriced','Replayed']),[goldReplay.map(n=>n.toFixed(2))])
+  return
+ }
+ box.innerHTML=caption(t('正在载入对照数据…','Loading comparison…'))
+ try{
+  const d=await loadData()
+  if(seq!==current)return
+  if(id==='gate'){
+   box.innerHTML=section(t('十次训练与 R0 的年化收益差','Annualized spread against R0 by seed'))+space()+
+    caption(t('2024.01 至 2026.12，横轴为随机种子，纵轴为年化净收益差（百分点）。历史模拟。','January 2024 to December 2026. Seed on the horizontal axis; annualized net return difference in percentage points. Simulation.'))
+   graph(seedIds,[['GateAlpha − R0',seedDeltas]])
+  }else if(id==='f6'){
+   const names=t(['基准','延迟一天','成交量限 0.1%'],['Baseline','One-day lag','0.1% cap'])
+   box.innerHTML=section(t('三种执行条件下的组合','Three execution scenarios'))+
+    table(t(['情景','平均仓位','最大回撤'],['Scenario','Exposure','Drawdown']),[0,2,4].map((j,i)=>[names[i],pct(d.summary[j][3]),pct(-d.summary[j][1])]))+
+    caption(t('2019.01.02 至 2026.12.25，1,937 个交易日。各情景相对基准只改一个条件。历史回测。','2 Jan 2019 to 25 Dec 2026, 1,937 sessions. Each backtest changes a single assumption.'))
+  }
+ }catch{
+  if(seq!==current)return
+  box.innerHTML=caption(t('数据加载失败。','Could not load comparison.'))+'<button>'+t('重试','Retry')+'</button>'
+  load=null
+  box.querySelector('button').onclick=()=>illustrate(id,t)
+ }
 }
 export async function explore(index,t,sym,view){
  const box=$('#experiment'),current=seq
@@ -120,7 +206,7 @@ export async function explore(index,t,sym,view){
  case 2:{
   const models=['R0','R1',t('等权混合','Equal blend'),'GateAlpha']
   box.innerHTML=stats([['702',t('有效信号日','Signal days')],['21',t('预测期限（天）','Forecast days')],['10',t('随机种子','Seeds')],['5',t('调仓起点','Start dates')]])+group('study',t(['特征消融','年度拆解','重训检验','随机种子'],['Ablation','Yearly','Retraining','Seeds']))+space()+table([t('固定模型','Fixed fit'),'Rank IC',annual,draw,sharpe],models.map((v,i)=>[v,['0.1306','0.1056','0.1231','0.1253'][i],num(d.gate[i][0])+'%',num(d.gate[i][1])+'%',num(d.gate[i][2])]))+caption(t('2024.01.03 至 2026.12.25 · 每五个交易日建仓一批，持有 20 个交易日，取五个起点均值。','3 Jan 2024 to 25 Dec 2026. A tranche every five sessions held for 20 days, averaged across five starts.')+' '+sim)
-  const g=k=>k===3?graph([11,23,37,41,53,67,71,83,97,109],[[t('各随机种子年化差 · GateAlpha 减 R0（百分点）','CAGR difference by seed · GateAlpha less R0 (pp)'),[-4.45964,-.87164,-.33543,4.22094,-3.23969,-.51609,-5.75608,.81478,-.10554,3.94704]]]):k===0?graph(models,[annual,draw].map((n,i)=>[n,d.gate.map(row=>row[i])]),{suffix:'%'}):k===1?graph(['2024','2025','2026'],models.map((name,i)=>[name,d.gate[i].slice(3)]),{suffix:'%'}):graph(t(['固定 GateAlpha','逐年重训'],['Fixed GateAlpha','Annual refit']),[[annual,[45.88,23.09]],[draw,[14.31,31.89]]],{suffix:'%'})
+  const g=k=>k===3?graph(seedIds,[[t('各随机种子年化差 · GateAlpha 减 R0（百分点）','CAGR difference by seed · GateAlpha less R0 (pp)'),seedDeltas]]):k===0?graph(models,[annual,draw].map((n,i)=>[n,d.gate.map(row=>row[i])]),{suffix:'%'}):k===1?graph(['2024','2025','2026'],models.map((name,i)=>[name,d.gate[i].slice(3)]),{suffix:'%'}):graph(t(['固定 GateAlpha','逐年重训'],['Fixed GateAlpha','Annual refit']),[[annual,[45.88,23.09]],[draw,[14.31,31.89]]],{suffix:'%'})
   attach('study',g);g(0);break
  }
  case 3:{
@@ -129,16 +215,7 @@ export async function explore(index,t,sym,view){
  }
  default: extra(index,box,d,t,annual,draw,sim)
  }
- const target={
-  '0/correlation':'#views button:nth-child(4)',
-  '1/lag':'#scenarios button:nth-child(3)',
-  '2/refit':'#study button:nth-child(3)',
-  '9/disagree':'#styleview button:nth-child(2)'
- }[index+'/'+view]
- if(target){
-  box.querySelector(target)?.click()
-  box.scrollIntoView({block:'start'})
- }
+ shareView(box,index,view)
  }catch(e){console.error(e);box.innerHTML='<p>'+t('数据未能载入。','Unable to load study.')+' <button>'+t('重试','Retry')+'</button></p>';load=null;box.querySelector('button').onclick=()=>explore(index,t,sym,view)}
 }
 function extra(i,box,d,t,annual,draw,sim){
@@ -165,6 +242,6 @@ function extra(i,box,d,t,annual,draw,sim){
    box.innerHTML=section(t('黄金报价单位换算','Gold quote conversion'))+'<div class="formula">'+t('GC 折算价（元 / 克） = GC × 美元兑离岸人民币汇率 ÷ 31.1035','GC in CNY/g ≈ GC in USD/oz × USD/CNH ÷ 31.1035')+'</div>'+section(t('跨境 ETF 定价路径','ETF pricing paths'))+table(t(['情景','可比价格','主要约束'],['Case','Comparison','Constraint']),t([['溢价','买一价与每份申购成本','申购额度、份额到账'],['折价','每份赎回净值与卖一价','结算周期、汇率风险'],['海外休市','对冲报价与滞后估值','跟踪误差与基差']],[['Premium','Bid vs creation cost','Quota, settlement'],['Discount','Redemption value vs ask','FX and timing'],['Overseas closed','Hedge vs stale NAV','Tracking error']]))
  }else if(i===11){
    box.innerHTML=stats([['2,798.155','Bid'],['2,798.600',t('空头止损','Short stop')],['2,798.605','Ask']])+section(t('同一笔空头交易 · 不同成交假设','Same short, different fill assumptions'))+space()+caption(t('2025.01.30 · 单笔模拟盈亏，美元。','30 Jan 2025 · simulated trade P&L, USD.'))
-   graph(t(['固定点差','替换点差','双边重放'],['Fixed','Repriced','Replay']),[['USD',[1289.30,1193.40,-4149.70]]])
+   graph(t(['固定点差','替换点差','双边重放'],['Fixed','Repriced','Replay']),[['USD',goldReplay]])
  }
 }
