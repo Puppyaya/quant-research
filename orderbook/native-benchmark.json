@@ -1,0 +1,37 @@
+{
+  "capturedAt": "2026-11-02T08:19:17.677Z",
+  "architecture": "arm64",
+  "platform": "darwin",
+  "cpu": "Apple M1",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "flags": "-std=c++20 -O3",
+  "command": "./build/benchmark 200000",
+  "scope": "Synthetic event loop including RNG, ID bookkeeping and per-event steady_clock measurements; excludes network, risk, UI and JSON.",
+  "mix": "70% limit / 20% market / 10% cancel attempts; stale cancellation IDs may miss; no replace events.",
+  "runs": [
+    {
+      "events": 200000,
+      "elapsed_ms": 41.0386,
+      "throughput_events_per_sec": 4873462,
+      "latency_p50_ns": 125,
+      "latency_p95_ns": 375,
+      "latency_p99_ns": 666
+    },
+    {
+      "events": 200000,
+      "elapsed_ms": 43.983,
+      "throughput_events_per_sec": 4547215,
+      "latency_p50_ns": 125,
+      "latency_p95_ns": 458,
+      "latency_p99_ns": 833
+    },
+    {
+      "events": 200000,
+      "elapsed_ms": 42.6276,
+      "throughput_events_per_sec": 4691797,
+      "latency_p50_ns": 125,
+      "latency_p95_ns": 417,
+      "latency_p99_ns": 708
+    }
+  ]
+}

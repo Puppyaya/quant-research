@@ -1,0 +1,14 @@
+timestamp,event,id,side,price,quantity
+1,limit,1001,B,10000,20
+2,limit,1002,B,9999,15
+3,limit,2001,S,10004,10
+4,limit,2002,S,10005,25
+5,limit,3001,B,10004,8
+6,market,3002,S,,12
+7,replace,1002,B,10001,15
+8,cancel,2002,,,
+9,limit,2003,S,10003,12
+10,market,3003,B,,20
+11,limit,1003,B,9998,30
+12,limit,2004,S,10006,10
+
