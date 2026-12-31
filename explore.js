@@ -41,7 +41,7 @@ function graph(x,series,{id='plot',type='bar',suffix='',scale=false,precision=2,
  dataZoom:zoom?[{type:'slider',bottom:8,height:21,borderColor:light,brushSelect:false,showDetail:false,fillerColor:'rgba(41,106,173,.14)'}]:[],
  series:series.map(([name,data])=>({name,type,data,barMaxWidth:46,itemStyle:{borderRadius:[2,2,0,0]},lineStyle:{width:1.7},showSymbol:false,emphasis:{focus:'series'}}))})
 }
-export async function explore(index,t,sym){
+export async function explore(index,t,sym,view){
  const box=$('#experiment'),current=seq
  const isZh=t(true,false)
  const methods=[t('同池基准','Baseline'),t('正交多周期','Orthogonal'),t('LambdaRank 混合','LambdaRank')]
@@ -129,7 +129,17 @@ export async function explore(index,t,sym){
  }
  default: extra(index,box,d,t,annual,draw,sim)
  }
- }catch(e){console.error(e);box.innerHTML='<p>'+t('数据未能载入。','Unable to load study.')+' <button>'+t('重试','Retry')+'</button></p>';load=null;box.querySelector('button').onclick=()=>explore(index,t,sym)}
+ const target={
+  '0/correlation':'#views button:nth-child(4)',
+  '1/lag':'#scenarios button:nth-child(3)',
+  '2/refit':'#study button:nth-child(3)',
+  '9/disagree':'#styleview button:nth-child(2)'
+ }[index+'/'+view]
+ if(target){
+  box.querySelector(target)?.click()
+  box.scrollIntoView({block:'start'})
+ }
+ }catch(e){console.error(e);box.innerHTML='<p>'+t('数据未能载入。','Unable to load study.')+' <button>'+t('重试','Retry')+'</button></p>';load=null;box.querySelector('button').onclick=()=>explore(index,t,sym,view)}
 }
 function extra(i,box,d,t,annual,draw,sim){
  const col=t('方案','Model')
