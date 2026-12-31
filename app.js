@@ -33,7 +33,9 @@ function menu(on){
  $('#hamb').innerHTML=sym(on?'X':'Menu',24)
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-document.addEventListener('click',e=>{if(!e.target.closest('header'))menu(false)})
+document.addEventListener('click',e=>{
+ if($('#nav').classList.contains('open')&&!e.composedPath().includes($('header')))menu(false)
+})
 const art=i=>'<div class="art a'+i+'"><div></div></div>'
 function home(){
  return '<section class="hero"><div class="wrap"><div class="intro"><div class="eyebrow">Quantitative Researcher</div><h1>Luyang Yao <span lang="zh-CN">姚路阳</span></h1><p>'+t('新加坡国立大学量化金融硕士在读。<br>研究股票因子、系统化投资组合与交易执行。','MSc in Quantitative Finance at NUS.<br>Equity factors, systematic portfolios and trade execution.')+'</p>'+contact()+'</div></div></section><section class="wrap featured"><div class="rowhead"><div>'+heading("精选研究","Selected Research")+'</div>'+link("research",t('全部研究','All research')+sym('Library',17),'inline all')+'</div><div class="features">'+[0,1,2].map(i=>link(ids[i],art(i)+'<div class="copy"><div class="tag">'+sym(['Layers3','ChartLine','FlaskConical'][i],16)+cat[categories[i]]+'</div><h3>'+cases[i][0]+'</h3><p>'+cases[i][1]+'</p></div>','feature')).join('')+'</div></section><section class="wrap further"><div class="rowhead"><div>'+heading("交易与市场","Execution & Markets")+'</div></div>'+[3,9,10,11].map(i=>listing(i)).join('')+'</section>'
